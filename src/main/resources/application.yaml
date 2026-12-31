@@ -1,0 +1,13 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: report
+  http:
+    codecs:
+      max-in-memory-size: 2MB
+
+dynamodb:
+  region: ${AWS_REGION:us-east-2}
+  table-name: ${DYNAMODB_TABLE_NAME:bootcamps}
