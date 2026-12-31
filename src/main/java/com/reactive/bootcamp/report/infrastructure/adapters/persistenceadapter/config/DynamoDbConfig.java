@@ -6,6 +6,7 @@ import com.reactive.bootcamp.report.infrastructure.adapters.persistenceadapter.e
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncIndex;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
@@ -21,6 +22,7 @@ public class DynamoDbConfig {
     public DynamoDbAsyncClient dynamoDbAsyncClient(DynamoDbProperties properties) {
         return DynamoDbAsyncClient.builder()
                 .region(Region.of(properties.region()))
+                .credentialsProvider(DefaultCredentialsProvider.builder().build())
                 .build();
     }
 
