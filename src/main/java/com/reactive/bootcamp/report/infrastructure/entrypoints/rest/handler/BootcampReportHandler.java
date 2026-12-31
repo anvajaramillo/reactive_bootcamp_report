@@ -38,4 +38,12 @@ public class BootcampReportHandler {
                 .then(Mono.defer(() -> ResponseFactory.buildEmptyResponse(TechnicalMessage.NO_CONTENT, messageId)))
                 .onErrorResume(ex -> ErrorHandler.handle(ex, messageId));
     }
+
+    public Mono<ServerResponse> getMostPopularBootcamp(ServerRequest request) {
+        String messageId = requestHelper.getMessageId(request);
+        return bootcampReportServicePort.getMostPopularBootcamp()
+                .map(bootcampReportMapper::toResponse)
+                .flatMap(response -> ResponseFactory.buildSuccessResponse(TechnicalMessage.OK, messageId, response))
+                .onErrorResume(ex -> ErrorHandler.handle(ex, messageId));
+    }
 }

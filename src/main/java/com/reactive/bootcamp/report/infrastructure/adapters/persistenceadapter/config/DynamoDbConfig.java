@@ -1,10 +1,12 @@
 package com.reactive.bootcamp.report.infrastructure.adapters.persistenceadapter.config;
 
 import com.reactive.bootcamp.report.infrastructure.adapters.persistenceadapter.entity.BootcampPeopleEntity;
+import com.reactive.bootcamp.report.infrastructure.adapters.persistenceadapter.entity.BootcampReportDetailEntity;
 import com.reactive.bootcamp.report.infrastructure.adapters.persistenceadapter.entity.BootcampReportEntity;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncIndex;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
@@ -39,5 +41,12 @@ public class DynamoDbConfig {
     public DynamoDbAsyncTable<BootcampPeopleEntity> bootcampPeopleTable(DynamoDbEnhancedAsyncClient enhancedClient,
                                                                         DynamoDbProperties properties) {
         return enhancedClient.table(properties.tableName(), TableSchema.fromBean(BootcampPeopleEntity.class));
+    }
+
+    @Bean
+    public DynamoDbAsyncIndex<BootcampReportDetailEntity> peopleQuantityIndex(
+            DynamoDbEnhancedAsyncClient enhancedClient, DynamoDbProperties properties) {
+        return enhancedClient.table(properties.tableName(), TableSchema.fromBean(BootcampReportDetailEntity.class))
+                .index(BootcampReportEntity.PEOPLE_QUANTITY_INDEX);
     }
 }

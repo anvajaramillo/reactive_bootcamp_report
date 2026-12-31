@@ -1,9 +1,11 @@
 package com.reactive.bootcamp.report.domain.usecase;
 
 import com.reactive.bootcamp.report.domain.enums.TechnicalMessage;
+import com.reactive.bootcamp.report.domain.exceptions.BusinessException;
 import com.reactive.bootcamp.report.domain.exceptions.TechnicalException;
 import com.reactive.bootcamp.report.domain.model.BootcampPeople;
 import com.reactive.bootcamp.report.domain.model.BootcampReport;
+import com.reactive.bootcamp.report.domain.model.BootcampReportDetail;
 import com.reactive.bootcamp.report.domain.model.Capacity;
 import com.reactive.bootcamp.report.domain.model.Technology;
 import com.reactive.bootcamp.report.domain.spi.BootcampReportPersistencePort;
@@ -19,8 +21,11 @@ import java.util.List;
 
 import static com.reactive.bootcamp.report.domain.model.builder.BootcampPeopleBuilder.aBootcampPeople;
 import static com.reactive.bootcamp.report.domain.model.builder.BootcampReportBuilder.aBootcampReport;
+import static com.reactive.bootcamp.report.domain.model.builder.BootcampReportDetailBuilder.aBootcampReportDetail;
 import static com.reactive.bootcamp.report.domain.model.builder.CapacityBuilder.aCapacity;
 import static com.reactive.bootcamp.report.domain.model.builder.TechnologyBuilder.aTechnology;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -48,6 +53,10 @@ class BootcampReportUseCaseTest {
     private static final BootcampPeople OTHER_BOOTCAMP_PEOPLE = aBootcampPeople().withBootcampId(2L).build();
     private static final List<BootcampPeople> PEOPLE_OF_TWO_BOOTCAMPS =
             List.of(BOOTCAMP_PEOPLE, OTHER_BOOTCAMP_PEOPLE);
+    private static final BootcampReportDetail MOST_POPULAR_BOOTCAMP = aBootcampReportDetail().build();
+    private static final BootcampReportDetail BOOTCAMP_WITHOUT_PEOPLE = aBootcampReportDetail()
+            .withPeople(List.of())
+            .build();
     private static final TechnicalException TECHNICAL_ERROR = new TechnicalException(
             new IllegalStateException("Connection refused"), TechnicalMessage.INTERNAL_ERROR);
 
@@ -98,5 +107,52 @@ class BootcampReportUseCaseTest {
                 .verify();
 
         verify(bootcampReportPersistencePort, times(1)).updatePeople(OTHER_BOOTCAMP_PEOPLE);
+    }
+
+    @Test
+    void shouldReturnMostPopularBootcamp() {
+        mockMostPopularBootcamp(Mono.just(MOST_POPULAR_BOOTCAMP));
+
+        StepVerifier.create(bootcampReportUseCase.getMostPopularBootcamp())
+                .expectNext(MOST_POPULAR_BOOTCAMP)
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenNoBootcampHasPeople() {
+        mockMostPopularBootcamp(Mono.just(BOOTCAMP_WITHOUT_PEOPLE));
+
+        verifyNotFound();
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenThereAreNoReports() {
+        mockMostPopularBootcamp(Mono.empty());
+
+        verifyNotFound();
+    }
+
+    @Test
+    void shouldReturnErrorWhenMostPopularBootcampCannotBeFound() {
+        mockMostPopularBootcamp(Mono.error(TECHNICAL_ERROR));
+
+        StepVerifier.create(bootcampReportUseCase.getMostPopularBootcamp())
+                .expectErrorMatches(error -> error == TECHNICAL_ERROR)
+                .verify();
+    }
+
+    private void mockMostPopularBootcamp(Mono<BootcampReportDetail> result) {
+        when(bootcampReportPersistencePort.findMostPopularBootcamp()).thenReturn(result);
+    }
+
+    private void verifyNotFound() {
+        StepVerifier.create(bootcampReportUseCase.getMostPopularBootcamp())
+                .expectErrorSatisfies(error -> {
+                    BusinessException exception = assertInstanceOf(BusinessException.class, error);
+                    assertEquals(TechnicalMessage.NOT_FOUND, exception.getTechnicalMessage());
+                    assertEquals("There are no bootcamps with enrolled people", exception.getMessage());
+                    assertEquals("people", exception.getParam());
+                })
+                .verify();
     }
 }

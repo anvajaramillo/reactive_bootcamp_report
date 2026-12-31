@@ -9,7 +9,7 @@ import org.mapstruct.Mapping;
 public interface BootcampReportEntityMapper {
 
     @Mapping(target = "id", source = "bootcampId")
-    @Mapping(target = "reportType", constant = "BOOTCAMP")
+    @Mapping(target = "reportType", constant = BootcampReportEntity.REPORT_TYPE)
     @Mapping(target = "peopleQuantity", constant = "0")
     BootcampReportEntity toEntity(BootcampReport bootcampReport);
 }

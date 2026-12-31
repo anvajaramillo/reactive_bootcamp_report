@@ -1,9 +1,13 @@
 package com.reactive.bootcamp.report.infrastructure.entrypoints.rest;
 
 import com.reactive.bootcamp.report.domain.api.BootcampReportServicePort;
+import com.reactive.bootcamp.report.domain.enums.TechnicalMessage;
+import com.reactive.bootcamp.report.domain.exceptions.BusinessException;
 import com.reactive.bootcamp.report.domain.model.BootcampReport;
+import com.reactive.bootcamp.report.domain.model.BootcampReportDetail;
 import com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.BootcampPeopleRequest;
 import com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.BootcampReportRequest;
+import com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.BootcampReportResponse;
 import com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.CapacityRequest;
 import com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.PersonRequest;
 import com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.TechnologyRequest;
@@ -30,8 +34,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import static com.reactive.bootcamp.report.domain.model.builder.BootcampReportDetailBuilder.aBootcampReportDetail;
 import static com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.builder.BootcampPeopleRequestBuilder.aBootcampPeopleRequest;
 import static com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.builder.BootcampReportRequestBuilder.aBootcampReportRequest;
+import static com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.builder.BootcampReportResponseBuilder.aBootcampReportResponse;
 import static com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.builder.CapacityRequestBuilder.aCapacityRequest;
 import static com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.builder.PersonRequestBuilder.aPersonRequest;
 import static com.reactive.bootcamp.report.infrastructure.entrypoints.rest.dto.builder.TechnologyRequestBuilder.aTechnologyRequest;
@@ -62,6 +68,13 @@ class RouterBootcampReportTest {
     private static final BootcampPeopleRequest OTHER_PEOPLE_REQUEST = aBootcampPeopleRequest()
             .withBootcampId(2L)
             .build();
+    private static final String MOST_POPULAR_BOOTCAMP_PATH = "/reports/bootcamps/most-popular";
+    private static final String NO_BOOTCAMPS_WITH_PEOPLE = "There are no bootcamps with enrolled people";
+    private static final String PEOPLE_PARAM = "people";
+    private static final BootcampReportDetail MOST_POPULAR_BOOTCAMP = aBootcampReportDetail().build();
+    private static final BootcampReportResponse MOST_POPULAR_RESPONSE = aBootcampReportResponse().build();
+    private static final BusinessException NOT_FOUND_ERROR = new BusinessException(
+            TechnicalMessage.NOT_FOUND, NO_BOOTCAMPS_WITH_PEOPLE, PEOPLE_PARAM);
 
     @Mock
     private BootcampReportServicePort bootcampReportServicePort;
@@ -156,6 +169,29 @@ class RouterBootcampReportTest {
                 .expectStatus().isBadRequest();
 
         verifyNoInteractions(bootcampReportServicePort);
+    }
+
+    @Test
+    void shouldReturnMostPopularBootcamp() {
+        when(bootcampReportServicePort.getMostPopularBootcamp()).thenReturn(Mono.just(MOST_POPULAR_BOOTCAMP));
+
+        getMostPopularBootcamp()
+                .expectStatus().isOk()
+                .expectHeader().exists(X_MESSAGE_ID)
+                .expectBody(BootcampReportResponse.class).isEqualTo(MOST_POPULAR_RESPONSE);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenNoBootcampHasPeople() {
+        when(bootcampReportServicePort.getMostPopularBootcamp()).thenReturn(Mono.error(NOT_FOUND_ERROR));
+
+        getMostPopularBootcamp()
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.errors.length()").isEqualTo(1)
+                .jsonPath("$.errors[0].code").isEqualTo(404)
+                .jsonPath("$.errors[0].param").isEqualTo(PEOPLE_PARAM)
+                .jsonPath("$.errors[0].message").isEqualTo(NO_BOOTCAMPS_WITH_PEOPLE);
     }
 
     private static Stream<Arguments> validReports() {
@@ -283,12 +319,23 @@ class RouterBootcampReportTest {
     }
 
     private WebTestClient.ResponseSpec send(HttpMethod method, Object body) {
-        return WebTestClient.bindToRouterFunction(
-                        new RouterBootcampReport().bootcampReportRouterFunction(bootcampReportHandler))
-                .build()
+        return webTestClient()
                 .method(method)
                 .uri(BOOTCAMP_REPORTS_PATH)
                 .bodyValue(body)
                 .exchange();
+    }
+
+    private WebTestClient.ResponseSpec getMostPopularBootcamp() {
+        return webTestClient()
+                .get()
+                .uri(MOST_POPULAR_BOOTCAMP_PATH)
+                .exchange();
+    }
+
+    private WebTestClient webTestClient() {
+        return WebTestClient.bindToRouterFunction(
+                        new RouterBootcampReport().bootcampReportRouterFunction(bootcampReportHandler))
+                .build();
     }
 }
